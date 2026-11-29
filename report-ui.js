@@ -188,21 +188,21 @@ function analyticsPage() {
     "</div></details>";
   const list = m.rows.slice(f.page * 30, (f.page + 1) * 30);
   return (
+    '<div class="analytics-workspace">' +
     title(
       "Reports & Analytics",
       "Sales, profitability and operational records.",
       download,
     ) +
-    '<div class="report-controls"><label>Report<select id="report-choice" class="field">' +
+    '<form id="report-range" class="report-controls" aria-label="Report filters"><label>Report<select id="report-choice" class="field">' +
     picks +
     "</select></label>" +
     labelSelect("report-preset", reportPeriods, "Period") +
-    '<form id="report-range">' +
     field("From", "report-from", "date", f.from) +
     field("Through", "report-to", "date", f.to) +
-    '<button class="btn">Apply dates</button></form></div>' +
+    '<button class="btn">Apply dates</button></form>' +
     (f.report === "Profit/Loss"
-      ? '<nav aria-label="Profit breakdown" class="toolbar">' +
+      ? '<nav aria-label="Profit breakdown" class="profit-tabs">' +
         profitTabs
           .map((t) =>
             btn(
@@ -215,17 +215,25 @@ function analyticsPage() {
             ),
           )
           .join("") +
-        '</nav><label><input type="checkbox" id="report-linked" ' +
-        (f.linked ? "checked" : "") +
-        "> Linked session activity only</label>"
+        "</nav>"
       : "") +
-    (m.summary.length
-      ? section(
-          f.report === "Profit/Loss"
-            ? "Recognized profit"
-            : "Cash reconciliation",
-          metricList(m.summary),
-        )
+    (f.report === "Profit/Loss" || m.summary.length
+      ? '<section class="card report-section report-summary"><div class="card-head">' +
+        (m.summary.length
+          ? "<h3>" +
+            (f.report === "Profit/Loss"
+              ? "Recognized profit"
+              : "Cash reconciliation") +
+            "</h3>"
+          : "") +
+        (f.report === "Profit/Loss"
+          ? '<label class="report-linked"><input type="checkbox" id="report-linked" ' +
+            (f.linked ? "checked" : "") +
+            "> Linked session activity only</label>"
+          : "") +
+        "</div>" +
+        (m.summary.length ? metricList(m.summary) : "") +
+        "</section>"
       : "") +
     (m.support.length
       ? '<details class="card"><summary>Purchases, balances and inventory projections</summary>' +
@@ -304,7 +312,8 @@ function analyticsPage() {
         "</p>",
     ) +
     '<p class="note">Historical sales and expenses are illustrations. Cash, VAT and due reports use linked records. Inventory and dues are balances at the end date.</p>' +
-    noReal
+    noReal +
+    "</div>"
   );
 }
 function reportDrill(row) {
@@ -443,13 +452,34 @@ bind = function () {
       f.linked = e.target.checked;
       reset();
     };
-  document.querySelectorAll("[data-profit-tab]").forEach(
-    (el) =>
-      (el.onclick = () => {
-        Object.assign(f, { tab: el.dataset.profitTab, sort: -1, query: "" });
+  const tabs = $(".profit-tabs");
+  if (tabs) {
+    const reveal = (bar, button) => {
+      const view = bar.getBoundingClientRect();
+      const item = button.getBoundingClientRect();
+      if (item.left < view.left + 4)
+        bar.scrollLeft += item.left - view.left - 4;
+      if (item.right > view.right - 4)
+        bar.scrollLeft += item.right - view.right + 4;
+    };
+    reveal(tabs, tabs.querySelector('[aria-pressed="true"]'));
+    for (const button of tabs.querySelectorAll("[data-profit-tab]")) {
+      button.onclick = () => {
+        Object.assign(f, {
+          tab: button.dataset.profitTab,
+          sort: -1,
+          query: "",
+        });
+        const scrollLeft = tabs.scrollLeft;
         reset();
-      }),
-  );
+        const nextBar = $(".profit-tabs");
+        const selected = nextBar.querySelector('[aria-pressed="true"]');
+        nextBar.scrollLeft = scrollLeft;
+        reveal(nextBar, selected);
+        selected.focus({ preventScroll: true });
+      };
+    }
+  }
   document.querySelectorAll("[data-sort]").forEach(
     (el) =>
       (el.onclick = () => {
