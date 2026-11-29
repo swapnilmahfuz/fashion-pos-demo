@@ -33,7 +33,7 @@ const skuPart = value => String(value).normalize('NFKD').replace(/[\u0300-\u036f
 const colorCodes = {BLACK:'BLK',WHITE:'WHT',NAVY:'NVY',FOREST:'FOR',SAND:'SND',INDIGO:'IND',IVORY:'IVR',SLATE:'SLT','SKY BLUE':'SKY'};
 function variantSku(categoryCode, number, color, size, digits=4) {
   const colorCode=colorCodes[color.toUpperCase()]||skuPart(color).slice(0,6);
-  return categoryCode+'-'+String(number).padStart(digits,'0')+'-'+colorCode+'-'+skuPart(size);
+  return categoryCode+'-'+String(number).padStart(digits,'0')+'-'+colorCode+'-'+skuPart(size).slice(0,32);
 }
 function skuInUse(sku, excludeId) {
   const value=sku.toUpperCase();

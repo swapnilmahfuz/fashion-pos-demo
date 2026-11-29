@@ -15,12 +15,12 @@ const APP_CONFIG = Object.freeze({
   ]),
   pages: Object.freeze({
     overview: 'Dashboard', monthly: 'Monthly Overview', pos: 'POS & Sales',
-    inventory: 'Stock Report', products: 'All Products', categories: 'Categories',
+    inventory: 'Stock Report', products: 'All Products', categories: 'Categories', variations: 'Variation Settings',
     lowstock: 'Low Stock', deadstock: 'Dead Stock', defective: 'Defective Stock', damage: 'Damage & Defects', adjustments: 'Stock Adjustments',
     purchases: 'Purchases', transfers: 'Stock Transfers', expenses: 'Expenses', funds: 'Funds & Accounts',
     customers: 'Contacts', finance: 'Reports & Analytics', operationalReports:'Operational Reports', marketing: 'Marketing', settings: 'Settings'
   }),
-  ownerPages: Object.freeze(['monthly', 'finance']),
+  ownerPages: Object.freeze(['monthly', 'finance', 'variations']),
   navigation: Object.freeze([
     { label: 'Overview', items: [
       { page: 'overview', label: 'Dashboard', icon: '▦' },
@@ -28,7 +28,7 @@ const APP_CONFIG = Object.freeze({
     ] },
     { label: 'Operations', items: [
       { page: 'pos', label: 'POS & Sales', icon: '▣' },
-      { page: 'inventory', pages: ['products', 'inventory', 'lowstock', 'adjustments', 'deadstock', 'defective', 'categories'], label: 'Products & Inventory', icon: '◇' },
+      { page: 'inventory', pages: ['products', 'inventory', 'lowstock', 'adjustments', 'deadstock', 'defective', 'categories', 'variations'], label: 'Products & Inventory', icon: '◇' },
       { page: 'purchases', label: 'Purchases', icon: '▤' },
       { page: 'transfers', label: 'Stock Transfers', icon: '⇄' },
       { page: 'damage', label: 'Damage & Defects', icon: '▧' },

@@ -53,9 +53,23 @@ async function session(t, viewport = { width:1440, height:1000 }) {
 async function go(page, route) {
   const mobile = page.viewportSize().width <= 850;
   if (mobile) await page.locator('#nav-toggle').click();
-  const parent = ['inventory','products','lowstock','deadstock','defective','adjustments','categories'].includes(route) ? 'inventory' : route;
+  const parent = ['inventory','products','lowstock','deadstock','defective','adjustments','categories','variations'].includes(route) ? 'inventory' : route;
   await page.locator('#nav [data-page="'+parent+'"]').click();
   if(route==='categories')await page.locator('[data-go="categories"]').click();
   else if (route !== parent) await page.locator('[data-tab="'+route+'"]').click();
 }
-module.exports={test,assert,path,fs,os,root,session,go};
+async function selectVariations(page, type, names) {
+  const picker = page.locator('[data-variation-picker="'+type+'"]');
+  const wanted = new Set(names.map(name=>name.toLowerCase()));
+  for (const label of await picker.locator('.variation-chips button').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label')))) {
+    if (!wanted.has(label.slice('Remove '.length).toLowerCase())) await picker.getByRole('button',{name:label,exact:true}).click();
+  }
+  for (const name of names) {
+    if (await picker.getByRole('button',{name:'Remove '+name,exact:true}).count()) continue;
+    await picker.getByRole('combobox').fill(name);
+    const option=picker.getByRole('option',{name,exact:true});
+    if (await option.count()) await option.click();
+    else await picker.getByRole('option',{name:'+ Create “'+name+'”',exact:true}).click();
+  }
+}
+module.exports={test,assert,path,fs,os,root,session,go,selectVariations};

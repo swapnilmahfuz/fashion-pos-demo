@@ -1,4 +1,4 @@
-const {test,assert,path,fs,os,root,session,go}=require('./browser.cjs');
+const {test,assert,path,fs,os,root,session,go,selectVariations}=require('./browser.cjs');
 
 async function csvDownload(page) {
   const [download] = await Promise.all([
@@ -7,11 +7,11 @@ async function csvDownload(page) {
   ]);
   return fs.readFileSync(await download.path(), 'utf8');
 }
-async function saveProduct(page, name, { sizes='M, L', colors='Black, Navy', action='Save Product' } = {}) {
+async function saveProduct(page, name, { sizes=['M','L'], colors=['Black','Navy'], action='Save Product' } = {}) {
   await page.locator('[data-action="product-form"]').click();
   await page.locator('#p-name').fill(name);
-  await page.locator('#p-sizes').fill(sizes);
-  await page.locator('#p-colors').fill(colors);
+  await selectVariations(page,'size',sizes);
+  await selectVariations(page,'color',colors);
   await page.locator('#generate-variants').click();
   await page.getByRole('button',{ name:action, exact:true }).click();
 }
@@ -26,7 +26,7 @@ for (const [width,height] of [[1440,1000],[1024,768],[390,844],[360,800]]) {
     assert.match(await page.title(),/QAHAF/);
     assert.deepEqual(await page.locator('#branch option').allTextContents(),['Combined','New Market','Dakbangla']);
     await page.locator('#branch').selectOption('2');
-    for (const route of ['overview','monthly','pos','inventory','products','categories','purchases','transfers','expenses','funds','customers','finance','marketing','settings']) {
+    for (const route of ['overview','monthly','pos','inventory','products','categories','variations','purchases','transfers','expenses','funds','customers','finance','marketing','settings']) {
       await go(page,route);
       assert.ok(await page.locator('h1').isVisible(),route);
       assert.equal(await page.locator('[data-scope]').innerText(),'Dakbangla',route);
@@ -43,6 +43,8 @@ for (const [width,height] of [[1440,1000],[1024,768],[390,844],[360,800]]) {
     assert.equal(await page.locator('[role=tab][aria-selected=true]').innerText(),'Low Stock');
     assert.equal(await page.locator('#tab-lowstock').evaluate(el=>el===document.activeElement),true);
     await page.keyboard.press('End');
+    assert.equal(await page.locator('[role=tab][aria-selected=true]').innerText(),'Variation Settings');
+    await page.keyboard.press('ArrowLeft');
     assert.equal(await page.locator('[role=tab][aria-selected=true]').innerText(),'Defective Stock');
     await page.evaluate(()=>window.scrollTo(0,600));
     assert.ok(await page.locator('.topbar').evaluate(el=>Math.abs(el.getBoundingClientRect().top)<2));
@@ -240,7 +242,7 @@ test('catalog-only variants, Manager creation, receiving preparation and barcode
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   await page.keyboard.press('Escape');
   await page.locator('#role').selectOption('manager');
-  await saveProduct(page,'Manager sample',{sizes:'L',colors:'Black'});
+  await saveProduct(page,'Manager sample',{sizes:['L'],colors:['Black']});
   const manager=await page.evaluate(()=>products.find(p=>p.name==='Manager sample'));
   assert.equal(manager.b1,0);assert.equal(manager.b2,0);
   assert.deepEqual(manager.availability,{'1':true,'2':false});

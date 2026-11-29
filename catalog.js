@@ -1,7 +1,7 @@
 // Phase 2 catalog. Stock posting and supplier accounting are reserved for Phase 3.
 const subcategories = [];
 const catalogSelection = new Set();
-const catalogViews = ['products','inventory','lowstock','adjustments','deadstock','defective'];
+const catalogViews = ['products','inventory','lowstock','adjustments','deadstock','defective','variations'];
 let catalogScope = '';
 Object.assign(state,{catalogCategory:'',receivingDrafts:[]});
 products.forEach(product=>{
@@ -142,6 +142,8 @@ productsPage=catalogPage;
 inventory=catalogPage;
 
 function productForm(groupId) {
+  syncVariationOptions();
+  const options=Object.fromEntries(Object.entries(variationOptions).map(([type,list])=>[type,[...list]]));
   const existing=catalogProducts().filter(product=>product.groupId===Number(groupId));
   const first=existing[0];
   const group=first?.groupId||nextGroupId();
@@ -176,12 +178,18 @@ function productForm(groupId) {
     '<div class="photo-grid">'+photos.map((photo,index)=>'<label><img src="'+slug(photo)+'" alt="Existing product photo '+(index+1)+'"><span><input type="checkbox" data-remove-photo="'+index+'"> Remove photo</span></label>').join('')+'</div>'+
     '<fieldset class="availability-fields"><legend>Branch availability</legend>'+scopedBranches().map(branch=>
       '<label><input type="checkbox" data-form-availability="'+branch.id+'" '+(!first||first.availability[branch.id]?'checked':'')+'> '+slug(branch.name)+'</label>').join('')+'</fieldset>'+
-    '<div class="variant-builder"><div class="form-row">'+field('Sizes (comma separated)','p-sizes','text',first?'':'L')+field('Colors (comma separated)','p-colors','text',first?'':'Black')+'</div>'+
+    '<div class="variant-builder"><div class="variation-fields">'+variationPickerMarkup('size')+variationPickerMarkup('color')+'</div>'+
     '<div class="actions"><button class="btn" type="button" id="generate-variants">'+(first?'Add combinations':'Generate variants')+'</button><button class="btn" type="button" id="suggest-skus">Auto Generate SKUs</button><button class="btn" type="button" id="apply-prices">Apply default prices</button></div></div>'+
     '<p class="form-help">Each size/color combination has its own editable SKU and prices. Existing barcodes remain fixed. Default price changes apply when you choose Apply default prices.</p>'+
     '<div id="variant-draft"></div><p id="form-error" role="alert" aria-live="polite"></p>'+
     '<div class="modal-foot product-save-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn" type="submit" value="another">Save &amp; Add Another</button><button class="btn" type="submit" value="receive">Save &amp; Receive Stock</button><button class="btn primary" type="submit" value="save">Save Product</button></div></form>');
   const form=$('#product-form');form.closest('.modal').classList.add('product-entry-modal','advanced-product-modal');
+  const initialOptions=(type,fallback)=>first?existing.map(item=>item[type]):
+    (findVariationOption(options[type],fallback)?.active?[fallback]:[]);
+  const {selected:sizes}=bindVariationPicker('size',options.size,initialOptions('size','L'));
+  const {selected:colors}=bindVariationPicker('color',options.color,initialOptions('color','Black'));
+  const selectionSignature=()=>JSON.stringify([sizes,colors].map(list=>list.map(option=>option.name)));
+  let generatedSelection=selectionSignature();
   $('#p-vat').value=first?.vat||demoSettings.vatMode;
   const error=(message)=>{$('#form-error').textContent=message;};
   const readRows=()=>form.querySelectorAll('[data-variant-field]').forEach(element=>{
@@ -201,6 +209,7 @@ function productForm(groupId) {
     form.querySelectorAll('[data-variant-field]').forEach(element=>element.oninput=()=>{
       const variant=draft[Number(element.dataset.index)],field=element.dataset.variantField;
       variant[field]=element.type==='checkbox'?element.checked:element.value;
+      if(!variant.id&&['color','size'].includes(field))variant.manualVariation=true;
       if(!variant.id&&['color','size'].includes(field)&&variant.sku===variant.suggestedSku){
         suggestVariant(variant);
         form.querySelector('[data-variant-field=sku][data-index="'+element.dataset.index+'"]').value=variant.sku;
@@ -229,22 +238,29 @@ function productForm(groupId) {
   const generate=()=>{
     readRows();
     const category=categories.find(item=>item.id===Number(input('p-category')));
-    const sizes=[...new Set(input('p-sizes').split(',').map(value=>value.trim().toUpperCase()).filter(Boolean))];
-    const colors=[...new Set(input('p-colors').split(',').map(value=>value.trim()).filter(Boolean))];
-    const additions=colors.flatMap(color=>sizes.map(size=>({color,size}))).filter(({color,size})=>!draft.some(variant=>variant.color.toLowerCase()===color.toLowerCase()&&variant.size.toLowerCase()===size.toLowerCase()));
-    if(!category||!sizes.length||!colors.length||draft.length+additions.length>50){error('Choose a category, sizes and colors, with up to 50 total variants.');return;}
+    const pairs=colors.filter(option=>option.active).flatMap(color=>
+      sizes.filter(option=>option.active).map(size=>({color:color.name,size:size.name})));
+    const keys=new Set(pairs.map(pair=>variantCombination(pair,options)));
+    const retained=draft.filter(variant=>variant.id||variant.manualVariation||keys.has(variantCombination(variant,options)));
+    const existingKeys=new Set(retained.map(variant=>variantCombination(variant,options)));
+    const additions=pairs.filter(pair=>!existingKeys.has(variantCombination(pair,options)));
+    if(!category||!sizes.length||!colors.length||(!pairs.length&&!retained.length)||retained.length+additions.length>50){
+      error('Choose a category, sizes and colors, with up to 50 total variants.');return false;
+    }
+    draft.splice(0,draft.length,...retained);
     for(const {color,size} of additions){
-      if(draft.some(variant=>variant.color.toLowerCase()===color.toLowerCase()&&variant.size.toLowerCase()===size.toLowerCase()))continue;
       const variant={id:null,color,size,barcode:allocateBarcode(),buyingPrice:input('p-cost'),price:input('p-price'),active:demoSettings.active};
       suggestVariant(variant);draft.push(variant);
     }
+    generatedSelection=selectionSignature();
     showRows();error('');
+    return true;
   };
   $('#generate-variants').onclick=generate;
   $('#suggest-skus').onclick=()=>{
     readRows();const category=categories.find(item=>item.id===Number(input('p-category')));
     if(!category)return error('Choose a category first.');
-    draft.forEach(suggestVariant);
+    draft.filter(variant=>!variant.id).forEach(suggestVariant);
     showRows();
   };
   $('#apply-prices').onclick=()=>{
@@ -272,6 +288,7 @@ function productForm(groupId) {
   let saving=false;
   form.onsubmit=async event=>{
     event.preventDefault();if(saving)return;
+    if(generatedSelection!==selectionSignature()&&!generate())return;
     readRows();
     const name=input('p-name'),category=categories.find(item=>item.id===Number(input('p-category')));
     const subcategoryId=Number(input('p-subcategory'))||null;
@@ -281,7 +298,7 @@ function productForm(groupId) {
     const skus=new Set(),combinations=new Set();
     for(const variant of draft){
       variant.color=variant.color.trim();variant.size=variant.size.trim();variant.sku=variant.sku.trim().toUpperCase();
-      const combination=variant.color.toLowerCase()+'|'+variant.size.toLowerCase();
+      const combination=variantCombination(variant,options);
       if(!variant.color||!variant.size||combinations.has(combination))return error('Each variant needs a distinct size/color combination.');
       if(!/^[A-Z0-9][A-Z0-9._-]{0,63}$/.test(variant.sku)||skus.has(variant.sku)||skuInUse(variant.sku,variant.id))return error('Every SKU must be valid and unique across the company, including previous SKU identities.');
       if(String(variant.buyingPrice).trim()===''||!Number.isFinite(Number(variant.buyingPrice))||Number(variant.buyingPrice)<0||!Number.isFinite(Number(variant.price))||round(Number(variant.price))<=0)return error('Enter nonnegative buying prices and selling prices of at least 0.01.');
@@ -328,6 +345,14 @@ function productForm(groupId) {
         const old=products.find(item=>item.id===update.id);
         if(old)Object.assign(old,update);else products.push(update);
       }
+      for(const [type,selected] of [['size',sizes],['color',colors]]){
+        for(const option of selected){
+          if(!updates.some(variant=>findVariationOption(options[type],variant[type])===option))continue;
+          if(!variationOptions[type].includes(option))variationOptions[type].push(option);
+          option.selections++;
+        }
+      }
+      syncVariationOptions();
       state.search='';catalogSelection.clear();closeModal();render();notify('Catalog saved · '+updates.length+' variants · stock unchanged');
       if(action==='another')productForm();
       if(action==='receive')receiveForm(updates.map(item=>item.id));
@@ -698,4 +723,4 @@ function bindCatalog() {
   };
 }
 const bindBeforeCatalog=bind;
-bind=function(){bindBeforeCatalog();bindCatalog();};
+bind=function(){bindBeforeCatalog();bindCatalog();bindVariationSettings();};

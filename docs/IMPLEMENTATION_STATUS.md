@@ -1,6 +1,14 @@
 # QAHAF Advanced Fashion POS implementation status
 
-Updated 26 November 2026. Phase 8 is complete for the browser-only demo. Operational records reset on refresh.
+Updated 29 November 2026. Phase 8 is complete for the browser-only demo. Operational records reset on refresh.
+
+## Product variation UX correction
+
+Add and Edit Product provide searchable size and color pickers with removable chips. Suggestions prioritize exact matches, then prefixes and partial matches. Empty search ranks options using saved selections and catalog usage, with the managed order breaking ties. The pickers accept custom text and support arrows, Enter, Escape and Backspace. Custom options used by a variant become shared when the product is saved.
+
+Owners manage the shared Sizes and Colors lists under Products & Inventory → Variation Settings. Managers can add options through the product editor. Rename and deactivation leave existing variant labels, SKU aliases, barcodes, stock and historical records intact. Former option names stay reserved and match their current option for duplicate checks. Inactive options remain identifiable on existing product chips. New combinations use active options.
+
+The variant generator validates the selected size × color combinations against existing variants. It retains existing variant identities and the existing per-variant editing workflow. The demo keeps the option catalog and usage history for the current session.
 
 ## Phase 8 delivery
 

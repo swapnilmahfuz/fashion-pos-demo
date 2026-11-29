@@ -1,4 +1,4 @@
-const {test,assert,fs,session,go}=require('./browser.cjs');
+const {test,assert,fs,session,go,selectVariations}=require('./browser.cjs');
 async function openProduct(page,name='Client Polo'){
   await go(page,'products');await page.locator('[data-action="product-form"]').click();
   await page.locator('#p-name').fill(name);
@@ -49,7 +49,7 @@ test('single catalog save, defaults, inline taxonomy, photos and save-and-add-an
 test('multi-variant prices, manual/automatic SKU validation and receiving preparation never post stock',async t=>{
   const page=await session(t);const before=await audit(page);
   await openProduct(page,'Multi Polo');
-  await page.locator('#p-sizes').fill('M, L');await page.locator('#p-colors').fill('Black, Navy');await page.locator('#generate-variants').click();
+  await selectVariations(page,'size',["M", "L"]);await selectVariations(page,'color',["Black", "Navy"]);await page.locator('#generate-variants').click();
   assert.equal(await page.locator('[data-variant-field="sku"]').count(),4);
   const sku=await page.evaluate(()=>products[0].sku);
   await page.locator('[data-variant-field="sku"]').first().fill(sku.toLowerCase());await save(page);
@@ -125,7 +125,7 @@ test('branch availability, Manager creation and edits isolate stock and availabi
   await page.locator('#bulk-available').uncheck();await applyBulk(page);
   assert.deepEqual(await page.evaluate(id=>products.find(p=>p.id===id).availability,created.id),{'1':false,'2':false});
   await page.locator('[data-edit-product="'+created.groupId+'"]').click();await page.locator('[data-form-availability="1"]').check();await save(page);
-  await page.locator('[data-edit-product="1"]').first().click();await page.locator('#p-sizes').fill('XXL');await page.locator('#p-colors').fill('Cocoa');await page.locator('#generate-variants').click();await save(page);
+  await page.locator('[data-edit-product="1"]').first().click();await selectVariations(page,'size',["XXL"]);await selectVariations(page,'color',["Cocoa"]);await page.locator('#generate-variants').click();await save(page);
   assert.deepEqual(await page.evaluate(()=>products.at(-1).availability),{'1':true,'2':false});
   await page.locator('#role').selectOption('owner');await page.locator('#branch').selectOption('2');
   await go(page,'inventory');assert.equal(await page.locator('[data-detail="'+created.id+'"]').count(),0);
@@ -210,11 +210,11 @@ for(const [width,height] of [[1440,1000],[1024,768],[390,844],[360,800]]){
 
 test('category/subcategory management and adding variants preserve shared identity and mixed branch availability',async t=>{
   const page=await session(t);await openProduct(page,'Mixed availability style');
-  await page.locator('#p-sizes').fill('M, L');await page.locator('#generate-variants').click();await save(page);
+  await selectVariations(page,'size',["M", "L"]);await page.locator('#generate-variants').click();await save(page);
   const variants=await page.evaluate(()=>products.filter(p=>p.name==='Mixed availability style'));
   await bulk(page,[variants[0].id],'availability');await page.locator('#bulk-branch').selectOption('2');await page.locator('#bulk-available').uncheck();await applyBulk(page);
   await page.locator('[data-edit-product="'+variants[0].groupId+'"]').first().click();assert.equal(await page.locator('[data-form-availability="2"]').evaluate(el=>el.indeterminate),true);
-  await page.locator('#p-description').fill('Preserve individual branch flags');await page.locator('#p-sizes').fill('XL');await page.locator('#p-colors').fill('Cocoa');await page.locator('#generate-variants').click();await save(page);
+  await page.locator('#p-description').fill('Preserve individual branch flags');await selectVariations(page,'size',["XL"]);await selectVariations(page,'color',["Cocoa"]);await page.locator('#generate-variants').click();await save(page);
   const edited=await page.evaluate(ids=>ids.map(id=>products.find(p=>p.id===id)),variants.map(p=>p.id));
   assert.equal(edited[0].availability['2'],false);assert.equal(edited[1].availability['2'],true);assert.equal(edited[0].barcode,variants[0].barcode);
   const added=await page.evaluate(()=>products.at(-1));assert.equal(added.size,'XL');assert.equal(added.color,'Cocoa');assert.equal(added.b1+added.b2,0);
@@ -240,7 +240,7 @@ test('new-variant SKU suggestions follow category/attributes, resolve abbreviati
   await page.locator('#p-category').selectOption('2');assert.match(await page.locator('[data-variant-field="sku"]').inputValue(),/^HSH-/);
   await page.locator('[data-variant-field="color"]').fill('Cocoa');await page.locator('[data-variant-field="size"]').fill('XL');assert.match(await page.locator('[data-variant-field="sku"]').inputValue(),/-COCOA-XL$/);
   await page.locator('[data-variant-field="sku"]').fill('MANUAL-KEEP-001');await page.locator('#p-category').selectOption('3');await page.locator('[data-variant-field="color"]').fill('Sand');assert.equal(await page.locator('[data-variant-field="sku"]').inputValue(),'MANUAL-KEEP-001');
-  await page.locator('#p-sizes').fill('M');await page.locator('#p-colors').fill('Deep Brown, Deep Bronze');await page.locator('#generate-variants').click();
+  await selectVariations(page,'size',["M"]);await selectVariations(page,'color',["Deep Brown", "Deep Bronze"]);await page.locator('#generate-variants').click();
   const suggested=await page.locator('[data-variant-field="sku"]').evaluateAll(elements=>elements.map(element=>element.value));assert.equal(new Set(suggested).size,3);assert.ok(suggested.some(sku=>sku.endsWith('-2')));await save(page);
   const product=await page.evaluate(()=>products.find(p=>p.name==='Automatic suggestions'));await page.locator('[data-edit-product="'+product.groupId+'"]').first().click();await page.locator('#p-category').selectOption('4');assert.equal(await page.locator('[data-variant-field="sku"]').first().inputValue(),'MANUAL-KEEP-001');await close(page);
   const text=await csv(page,[importRow({color:'Deep Brown'}),importRow({color:'Deep Bronze'})]);

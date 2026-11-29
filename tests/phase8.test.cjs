@@ -1,4 +1,4 @@
-const { test, assert, session, go, fs } = require("./browser.cjs");
+const { test, assert, session, go, fs, selectVariations } = require("./browser.cjs");
 async function newPage(t, width = 1440) {
   const page = await session(t, { width, height: 900 });
   await page.locator("#branch").selectOption("1");
@@ -330,8 +330,8 @@ test("client journey reconciles multi-variant purchase, linked POS return, trans
   await go(p, "products");
   await p.locator('[data-action="product-form"]').click();
   await p.locator("#p-name").fill("Walkthrough linen");
-  await p.locator("#p-sizes").fill("M,L");
-  await p.locator("#p-colors").fill("Black,Navy");
+  await selectVariations(p, "size", ["M", "L"]);
+  await selectVariations(p, "color", ["Black", "Navy"]);
   await p.locator("#p-cost").fill("400");
   await p.locator("#p-price").fill("1000");
   await p.locator("#generate-variants").click();

@@ -103,7 +103,7 @@ controls = function() {
 function contextualTabs() {
   if(!catalogViews.includes(state.page))return '';
   return '<div class="context-tabs" role="tablist" aria-label="Products and inventory views">'+
-    catalogViews.map(page=>
+    catalogViews.filter(canAccessPage).map(page=>
       '<button id="tab-'+page+'" role="tab" aria-selected="'+(state.page===page)+'" aria-controls="workspace-panel" tabindex="'+(state.page===page?0:-1)+'" data-tab="'+page+'">'+APP_CONFIG.pages[page]+'</button>'
     ).join('')+'</div>';
 }
@@ -121,7 +121,7 @@ render = function() {
   const group=APP_CONFIG.navigation.find(group=>group.items.includes(item));
   $('#crumb').textContent=item?.label===APP_CONFIG.pages[state.page] ? group.label : (item?.label||'Workspace');
   $('#crumb2').textContent=APP_CONFIG.pages[state.page]||'Dashboard';
-  const pages={overview,monthly:monthlyOverview,pos,products:productsPage,categories:categoryPage,inventory,lowstock:catalogPage,deadstock:deadPage,defective:damagePage,damage:damagePage,adjustments:adjustmentPage,purchases,transfers,expenses,funds:fundsPage,finance:reportsPage,operationalReports:reportsPage,customers:contactsPage,marketing:marketPage,settings:settingsView};
+  const pages={overview,monthly:monthlyOverview,pos,products:productsPage,categories:categoryPage,variations:variationSettingsPage,inventory,lowstock:catalogPage,deadstock:deadPage,defective:damagePage,damage:damagePage,adjustments:adjustmentPage,purchases,transfers,expenses,funds:fundsPage,finance:reportsPage,operationalReports:reportsPage,customers:contactsPage,marketing:marketPage,settings:settingsView};
   if(!pages[state.page])state.page='overview';
   const tabs=contextualTabs();
   $('#content').innerHTML=tabs+'<div id="workspace-panel" '+(tabs?'role="tabpanel" aria-labelledby="tab-'+state.page+'"':'')+'>'+pages[state.page]()+'</div>';
@@ -130,7 +130,7 @@ render = function() {
   document.querySelectorAll('[data-tab]').forEach(button=>{
     button.onclick=()=>navigate(button.dataset.tab);
     button.onkeydown=event=>{
-      const order=catalogViews;
+      const order=catalogViews.filter(canAccessPage);
       let index=order.indexOf(state.page);
       if(event.key==='ArrowRight')index=(index+1)%order.length;
       else if(event.key==='ArrowLeft')index=(index+order.length-1)%order.length;

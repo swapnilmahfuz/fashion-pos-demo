@@ -137,6 +137,7 @@ function requestModalClose(afterClose) {
 document.addEventListener('keydown',event=>{
   if(!modalSession)return;
   if(event.key==='Escape'){
+    if(!modalSession.confirmation && event.target.matches?.('[data-variation-search][aria-expanded=true]'))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(modalSession.confirmation)modalSession.cancelConfirmation();else requestModalClose();
   }
