@@ -49,7 +49,9 @@ for (const [width, height] of widths) {
     "Reports & Analytics screenshot and layout at " + width + "px",
     async (t) => {
       const page = await session(t, { width, height });
-      await page.clock.setFixedTime(new Date("2026-11-26T06:00:00Z"));
+      // Compare with the same fallback fonts regardless of external font availability.
+    await page.route("https://fonts.googleapis.com/**", (route) => route.abort());
+    await page.clock.setFixedTime(new Date("2026-11-26T06:00:00Z"));
       await page.reload();
       await go(page, "finance");
       await page.evaluate(async () => {
